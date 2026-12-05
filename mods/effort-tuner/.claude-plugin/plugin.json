@@ -1,7 +1,9 @@
 {
   "name": "effort-tuner",
-  "version": "0.1.0",
-  "description": "Suggests, or sets, the reasoning effort a prompt needs. Plain approvals and obviously hard work are decided locally; only ambiguous prompts cost a Haiku call.",
+  "version": "0.2.0",
+  "description": "Suggests the effort level from local rules (no model call), or sets it on the main chat in auto mode.",
   "license": "MIT",
-  "author": { "name": "mahboobmonnamd" }
+  "author": {
+    "name": "mahboobmonnamd"
+  }
 }

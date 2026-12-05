@@ -1,11 +1,11 @@
 import type { EngineInterface, Register } from 'claude-code'
 
+import { effortFor, LEVELS } from './policy.ts'
+import type { Applied, Level } from './policy.ts'
 import { fmt, isOn, ledger, redact } from './shared.ts'
 
-type Level = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 type Mode = 'off' | 'suggest' | 'auto'
 
-const LEVELS: readonly Level[] = ['low', 'medium', 'high', 'xhigh', 'max']
 const MODES: readonly Mode[] = ['off', 'suggest', 'auto']
 const NAME = 'effort-tuner'
 
@@ -53,7 +53,7 @@ function parse(text: string): Pick | null {
 // Module state: a reload starts it over.
 let mode: Mode | undefined
 // The level to run the rest of this turn at; set by a pick, dropped when the turn ends.
-let applied: Level | null = null
+let applied: Applied | null = null
 
 async function modeOf($: EngineInterface): Promise<Mode> {
   mode ??= ((await $.store.get('mode')) as Mode | undefined) ?? 'suggest'
@@ -88,7 +88,8 @@ export const register: Register = on => {
     const stats = ((await $.store.get('stats')) ?? { local: 0, judged: 0, tokens: 0 }) as { local: number; judged: number; tokens: number }
     let pick: Pick | null = null
     const local = decideLocally(e.text)
-    if (local === 'ask') {
+    // Suggest mode only shows a message, which is not worth a helper call.
+    if (local === 'ask' && m === 'auto') {
       const r = await $.model.complete({
         model: 'haiku',
         system: JUDGE,
@@ -104,7 +105,7 @@ export const register: Register = on => {
         stats.tokens += used
         await ledger($, { mod: NAME, kind: 'decision', helper: { model: 'haiku', in: r.usage.input_tokens, out: r.usage.output_tokens }, note: pick?.level ?? 'unreadable' })
       }
-    } else {
+    } else if (local !== 'ask') {
       pick = local
       if (local) stats.local += 1
       await ledger($, { mod: NAME, kind: 'decision', note: local ? `${local.level} (local)` : 'keep (approval)' })
@@ -112,7 +113,7 @@ export const register: Register = on => {
     await $.store.set('stats', stats)
 
     if (pick) {
-      if (m === 'auto') applied = pick.level
+      if (m === 'auto') applied = { level: pick.level, onlyRaise: pick.local && pick.level === 'high' }
       else $.ui.toast(`Effort: this looks like ${pick.level} (${pick.why}). /${NAME} auto applies it for you.`)
     }
     return next(e)
@@ -120,12 +121,13 @@ export const register: Register = on => {
 
   // The level goes on the request itself; nothing else about the request changes.
   on('turn.step', async function* ($, e, next) {
-    if (applied && e.effort !== applied && (await isOn($, NAME))) return yield* next({ ...e, effort: applied })
+    const level = effortFor(e, applied)
+    if (level && (await isOn($, NAME))) return yield* next({ ...e, effort: level })
     return yield* next(e)
   })
 
   on('turn.complete', async ($, e, next) => {
-    applied = null
+    if (e.agentId === undefined) applied = null
     return next(e)
   })
 }

@@ -5,17 +5,13 @@ import { switches, writeSwitches } from './shared.ts'
 // The plugins of this pack. Each one checks <data>/switches.json before it acts, so a switch works in every chat
 // at once without any of them polling.
 const PACK: Record<string, string> = {
-  'trim-output': 'Haiku notes in place of big file, shell and connector output',
-  'effort-tuner': 'suggests or sets the effort level per prompt',
-  'agent-model-picker': 'picks the model of each subagent',
-  'cache-timer': 'prompt cache countdown and keep-warm',
-  'chat-handoff': 'writes a handoff of a long chat',
-  'trim-web': 'shortens big web results',
-  'trim-shots': 'shrinks browser screenshots',
-  'savings-meter': 'reports what the pack saved',
-  'dedupe-reads': 'points at an earlier read instead of repeating an unchanged file',
   'test-output-trim': 'cuts test runs to their failures and summary',
-  'cost-ledger': 'side pane over the savings ledger',
+  'chat-handoff': 'reminds you to hand off a long chat',
+  'cache-timer': 'prompt cache countdown and keep-warm',
+  'cost-ledger': 'reports what the pack saved',
+  'trim-output': 'Haiku notes in place of big file, shell and connector output (not in the bundle)',
+  'dedupe-reads': 'points at an earlier read instead of repeating an unchanged file (not in the bundle)',
+  'effort-tuner': 'suggests or sets the effort level per prompt (not in the bundle)',
 }
 
 export const register: Register = on => {

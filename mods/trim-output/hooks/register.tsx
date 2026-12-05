@@ -3,6 +3,7 @@ import type { Register } from 'claude-code'
 
 import type { RouterEntry, RouterSettings } from '../types'
 import { isOn, ledger, redact } from './shared.ts'
+import { prefilter } from './prefilter.ts'
 import { matchesOutputTool } from './tool-policy.ts'
 
 const PANE = 'trim-output'
@@ -16,87 +17,6 @@ const entries = atom({ plugin: 'trim-output', key: 'entries' } as const, [] as R
 const task = atom({ plugin: 'trim-output', key: 'task' } as const, '')
 
 const MODELS = ['haiku', 'sonnet']
-
-// ---------------------------------------------------------------- pre-filter
-
-// Keys whose value is a picture: avatars, thumbnails, icons, logos, images.
-const IMAGE_KEY =
-  /avatar|gravatar|thumb(nail)?s?(_?url)?$|(^|[_-])(icon|photo|picture|logo|banner|img|image)s?([_-]?(url|uri|src))?$|(icon|photo|picture|logo|image|img)(url|uri|src)$/i
-// Keys that carry transport or bookkeeping data, not content.
-const META_KEY =
-  /^(_links|_embedded|_meta|links|__typename|node_?id|etag|self|cursor|start_?cursor|end_?cursor|has_?(next|previous)_?page|request_?id|trace_?id|x-.*|rate_?limit.*|site_?admin|gravatar_?id|permissions|performed_?via_?github_?app|author_?association|reactions)$/i
-// `*_url` keys are API plumbing, except the ones that are a reference to read.
-const URL_KEY = /(_url|Url|_uri|Uri)$/
-const KEEP_URL_KEY = /^(html|web|permalink|canonical|browse|issue|pull_?request|diff)_?url$/i
-const IMAGE_VALUE =
-  /^(data:image\/|https?:\/\/\S+\.(png|jpe?g|gif|webp|svg|ico|bmp)(\?\S*)?$|https?:\/\/(avatars?[.\d-]*\.|[^/]*gravatar\.com|ui-avatars\.com|[^/]*\.googleusercontent\.com\/a\/))/i
-
-const DROP = Symbol('drop')
-
-type Strip = { extra: RegExp | null }
-
-const clean = (value: unknown, key: string, strip: Strip): unknown => {
-  if (value === null || value === undefined) return DROP
-  if (typeof value === 'string') {
-    const text = value.trim()
-    if (text === '' || IMAGE_VALUE.test(text)) return DROP
-    if (/^https?:\/\/\S*[{}]\S*$/.test(text)) return DROP
-    if (URL_KEY.test(key) && !KEEP_URL_KEY.test(key) && /^https?:\/\//.test(text)) return DROP
-
-    return text
-  }
-  if (Array.isArray(value)) {
-    const kept = value.map(v => clean(v, key, strip)).filter(v => v !== DROP)
-
-    return kept.length === 0 ? DROP : kept
-  }
-  if (typeof value === 'object') {
-    const out: Record<string, unknown> = {}
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      if (IMAGE_KEY.test(k) || META_KEY.test(k)) continue
-      if (strip.extra?.test(k)) continue
-      const kept = clean(v, k, strip)
-      if (kept !== DROP) out[k] = kept
-    }
-
-    return Object.keys(out).length === 0 ? DROP : out
-  }
-
-  return value
-}
-
-const parseJson = (text: string): { prefix: string; json: unknown } | undefined => {
-  const trimmed = text.trim()
-  const start = trimmed.search(/[{[]/)
-  if (start < 0) return undefined
-  const end = Math.max(trimmed.lastIndexOf('}'), trimmed.lastIndexOf(']'))
-  if (end <= start) return undefined
-  try {
-    return { prefix: trimmed.slice(0, start).trim(), json: JSON.parse(trimmed.slice(start, end + 1)) }
-  } catch {
-    return undefined
-  }
-}
-
-const squeeze = (text: string) =>
-  text
-    .replace(/[ \t]+$/gm, '')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
-
-// Deterministic: JSON loses its empty fields, picture URLs and plumbing and is
-// written compact; anything else only loses trailing blanks.
-const prefilter = (text: string, extra: RegExp | null): string => {
-  const parsed = parseJson(text)
-  if (parsed === undefined) return squeeze(text)
-  const kept = clean(parsed.json, '', { extra })
-  const body = kept === DROP ? '' : JSON.stringify(kept)
-  const filtered = parsed.prefix === '' ? body : `${parsed.prefix}\n${body}`
-  // A non-JSON tail after the closing bracket is rare; never lose it.
-  const tail = text.trim().slice(text.trim().lastIndexOf(parsed.json instanceof Array ? ']' : '}') + 1).trim()
-
-  return tail === '' ? filtered : `${filtered}\n${tail}`
-}
 
 // ------------------------------------------------------------------- helpers
 
@@ -169,14 +89,14 @@ const effective = async (
     enabled: (saved.enabled ?? options.enabled !== false) && (await isOn($ as never, 'trim-output')),
     model,
     thresholdTokens: saved.thresholdTokens ?? num(options.thresholdTokens, 6000),
-    tools: typeof options.tools === 'string' ? options.tools : 'Read,WebFetch,Bash,mcp__*',
+    tools: typeof options.tools === 'string' ? options.tools : 'Read,Bash,mcp__*',
     maxSummaryTokens: num(options.maxSummaryTokens, 900),
     extra,
   }
 }
 
 const SYSTEM = `You are Trim Output, a context filter that sits between a large tool output and an AI coding assistant's chat.
-You receive the user's task, the assistant's current goal, and one large input (a file, a web page or a connector payload).
+You receive the user's task, the assistant's current goal, and one large input (a file, shell output or a connector payload).
 Return ONLY what the assistant needs for that task, so it never has to see the rest.
 
 Rules:
@@ -213,7 +133,7 @@ const header = (call: Call, before: number, after: number, how: string) =>
 const footer = (call: Call) =>
   call.tool === 'Read'
     ? 'Exact text needed (e.g. before editing)? Re-read the file with offset and limit for the range given above; ranged reads are never summarized.'
-    : 'Need the raw payload? Call the tool again with narrower arguments.'
+    : 'Need the raw payload? Call the tool again with narrower arguments, or ask the user to run /trim-output off first.'
 
 // ------------------------------------------------------------------ the mod
 
@@ -347,7 +267,8 @@ export const register: Register = (on, options) => {
     const s = await effective($, options)
     const command = e.tool === 'Bash' ? String((e as unknown as { command?: string }).command ?? '') : ''
     // Notes were given for this file earlier and Claude now reads it again: that saving did not hold, so it is recorded.
-    if (e.tool === 'Read' && routed.has(String((e as unknown as { file_path?: string }).file_path))) {
+    // delete() is true only the first time, so one saving is taken back once.
+    if (e.agentId === undefined && e.tool === 'Read' && routed.delete(String((e as unknown as { file_path?: string }).file_path))) {
       void ledger($, { mod: 'trim-output', kind: 'reread', source: String((e as unknown as { file_path?: string }).file_path) })
     }
     if (s.enabled && matchesOutputTool(String(e.tool), s.tools) && (e.tool !== 'Bash' || isReadCommand(command))) {
@@ -360,7 +281,8 @@ export const register: Register = (on, options) => {
 
   on('session.append', { door: 'tool-result' }, async ($, e, next) => {
     const s = await effective($, options)
-    if (!s.enabled) return next(e)
+    // A subagent's task is not the main chat's, so its results are never summarized against it.
+    if (!s.enabled || e.agentId !== undefined) return next(e)
 
     const content = e.message.content
     let changed = false
@@ -377,7 +299,7 @@ export const register: Register = (on, options) => {
         const before = estimate(original)
         if (before <= s.thresholdTokens) return block
 
-        const filtered = prefilter(original, s.extra)
+        const { text: filtered, note } = prefilter(call.tool, original, s.extra)
         const id = String(block.tool_use_id)
         const record = (mode: RouterEntry['mode'], after: number, spent: number, helper?: { in: number; out: number }) => {
           if (call.tool === 'Read' && call.source) routed.add(call.source)
@@ -392,7 +314,7 @@ export const register: Register = (on, options) => {
 
         // Pre-filtering alone got it under the threshold: no model call.
         if (estimate(filtered) <= s.thresholdTokens) {
-          const text = `${header(call, before, estimate(filtered), 'pre-filtered')}\n${filtered}`
+          const text = `${header(call, before, estimate(filtered), 'pre-filtered')}\n${note}\n${filtered}`
           if (estimate(text) >= before) return block
           record('filter', estimate(text), 0)
           changed = true
@@ -413,7 +335,7 @@ export const register: Register = (on, options) => {
         })
         // Fail open: the model's reply never replaces the input unless it is a real saving.
         if (!result.isAnswered) return block
-        const tail = `${result.text.trim()}\n\n${footer(call)}`
+        const tail = `${result.text.trim()}\n\n${call.tool.startsWith('mcp__') ? `${note}\n` : ''}${footer(call)}`
         const after = estimate(header(call, before, before, 'summarized by haiku-sized')) + estimate(tail)
         if (after >= before * 0.8) return block
         const text = `${header(call, before, after, `summarized by ${s.model}`)}\n${tail}`

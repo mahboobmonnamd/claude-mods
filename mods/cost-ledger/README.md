@@ -1,8 +1,8 @@
 # cost-ledger
 
-A side pane over the token-saving pack's ledger: this chat, today and all time, by plugin, plus the latest actions. Savings are net of re-reads and shown with helper-model cost. Needs a wide terminal; `/savings` prints the same figures as text.
+What the pack saved: this chat, the last 24 hours and all time, by plugin. `/savings` prints text; `/cost-ledger` opens a side pane with the latest actions. A saving is taken back when the source is read again, and "net" subtracts helper-model tokens. Forks are listed apart. Replaces savings-meter.
 
-Command: `/cost-ledger`
+Command: `/savings, /cost-ledger`
 
 ## Install
 
@@ -11,4 +11,4 @@ Command: `/cost-ledger`
 /plugin install cost-ledger@claude-mods
 ```
 
-Part of the token-saving pack; see the repo README.
+See the repo README for the pack and its limits.

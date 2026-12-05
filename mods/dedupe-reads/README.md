@@ -1,6 +1,6 @@
 # dedupe-reads
 
-When Claude reads a whole file it has already read in this chat, and the text has not changed, the result is replaced by a one-line pointer to the earlier read. A changed file is always passed through whole. The memory is cleared on compaction, because the earlier read is gone then.
+An unchanged file read a second time by the same loop (the main chat, or one subagent) becomes a one-line pointer. The memory is dropped on compaction and `/clear`. Limit: after a rewind the pointer may refer to a read that is gone; read a line range to get the text. Not in the bundle until measured in live use.
 
 Command: `/dedupe-reads`
 
@@ -11,4 +11,4 @@ Command: `/dedupe-reads`
 /plugin install dedupe-reads@claude-mods
 ```
 
-Part of the token-saving pack; see the repo README.
+See the repo README for the pack and its limits.

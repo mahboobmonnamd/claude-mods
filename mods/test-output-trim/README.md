@@ -4,6 +4,8 @@ Test runs (npm test, pytest, go test, cargo test, jest, vitest, and more) over 1
 
 Command: `/test-output-trim`. Extra commands to match can be set in the plugin's options.
 
+Only a command that runs a test program counts; one that merely mentions it (`grep jest`) is left alone. Reading the saved log takes the saving back in the ledger.
+
 ## Install
 
 ```
@@ -11,4 +13,4 @@ Command: `/test-output-trim`. Extra commands to match can be set in the plugin's
 /plugin install test-output-trim@claude-mods
 ```
 
-Part of the token-saving pack; see the repo README.
+See the repo README for the pack and its limits.

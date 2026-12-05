@@ -11,4 +11,4 @@ Command: `/switches, /switches off <name>, /switches on <name>`
 /plugin install switches@claude-mods
 ```
 
-Part of the token-saving pack; see the repo README.
+See the repo README for the pack and its limits.

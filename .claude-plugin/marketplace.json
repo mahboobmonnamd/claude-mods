@@ -18,12 +18,7 @@
     {
       "name": "effort-tuner",
       "source": "./mods/effort-tuner",
-      "description": "Picks the reasoning effort per prompt; most prompts decided locally."
-    },
-    {
-      "name": "agent-model-picker",
-      "source": "./mods/agent-model-picker",
-      "description": "Picks each subagent's model with a Haiku judge and confidence bars."
+      "description": "Suggests the effort level from local rules (no model call), or sets it on the main chat in auto mode."
     },
     {
       "name": "cache-timer",
@@ -33,27 +28,12 @@
     {
       "name": "chat-handoff",
       "source": "./mods/chat-handoff",
-      "description": "Writes, saves and copies a handoff of a long chat."
-    },
-    {
-      "name": "trim-web",
-      "source": "./mods/trim-web",
-      "description": "Shortens big web results, keeping sources and dates."
-    },
-    {
-      "name": "trim-shots",
-      "source": "./mods/trim-shots",
-      "description": "Shrinks browser screenshots with sips (macOS)."
+      "description": "Writes, saves and copies a handoff of a chat, and reminds you when the context window fills."
     },
     {
       "name": "switches",
       "source": "./mods/switches",
       "description": "/switches panel for the token-saving pack."
-    },
-    {
-      "name": "savings-meter",
-      "source": "./mods/savings-meter",
-      "description": "/savings: tokens saved net of re-reads, with helper cost."
     },
     {
       "name": "dedupe-reads",
@@ -68,12 +48,12 @@
     {
       "name": "cost-ledger",
       "source": "./mods/cost-ledger",
-      "description": "Side pane over the savings ledger: net savings, helper cost, by plugin."
+      "description": "What the token-saving pack saved: /savings as text, /cost-ledger as a side pane."
     },
     {
       "name": "mahboobmonnamd",
       "source": "./mods/mahboobmonnamd",
-      "description": "Installs the whole token-saving pack in one step."
+      "description": "Installs the recommended plugins of the token-saving pack in one step."
     }
   ]
 }
