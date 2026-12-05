@@ -51,6 +51,11 @@
       "description": "What the token-saving pack saved: /savings as text, /cost-ledger as a side pane."
     },
     {
+      "name": "agent-pane",
+      "source": "./mods/agent-pane",
+      "description": "Side pane and band showing subagents: tree, status, model, effort, time, context and estimated cost."
+    },
+    {
       "name": "mahboobmonnamd",
       "source": "./mods/mahboobmonnamd",
       "description": "Installs the recommended plugins of the token-saving pack in one step."

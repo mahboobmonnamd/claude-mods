@@ -28,6 +28,7 @@ Not in the bundle until measured in live use; install one by one:
 
 | Plugin | What it does | Command |
 |---|---|---|
+| `agent-pane` | Subagents in a side pane and a one-line band: tree, model, effort, time, context, estimated cost. | `/agent-pane` |
 | `trim-output` | Big file reads, read-only shell output and connector results are trimmed, then summarised by Haiku. Secrets are masked first. | `/trim-output` |
 | `dedupe-reads` | An unchanged file read a second time becomes a one-line pointer to the first. | `/dedupe-reads` |
 | `effort-tuner` | Suggests, or sets, the reasoning effort for a prompt. | `/effort-tuner` |
@@ -58,7 +59,7 @@ Needs Claude Code 2.1.311 or newer.
 sh tools/sync-shared.sh --check
 claude plugin validate .
 for plugin in mods/*; do claude plugin validate "$plugin"; done
-for plugin in trim-output test-output-trim dedupe-reads effort-tuner cache-timer cost-ledger; do claude plugin test "mods/$plugin"; done
+for plugin in trim-output test-output-trim dedupe-reads effort-tuner cache-timer cost-ledger agent-pane; do claude plugin test "mods/$plugin"; done
 ```
 
 The tests cover pure policy and log handling. **Live acceptance is still required** before any performance claim: run a long mixed session with subagents, then compare token usage and answer quality with the plugins on and off.
