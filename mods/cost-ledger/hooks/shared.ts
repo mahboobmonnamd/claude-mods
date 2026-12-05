@@ -76,32 +76,45 @@ export async function loadLedger($: EngineInterface): Promise<LedgerEntry[]> {
   return rows
 }
 
-export type Tally = { routed: number; gross: number; reread: number; helperIn: number; helperOut: number; rerouted: number }
+export type Tally = { routed: number; gross: number; net: number; reread: number; helperIn: number; helperOut: number; forkIn: number; forkOut: number; rerouted: number }
 
 // A route whose source was read again afterwards did not save what it claimed: Claude paid for the full text anyway.
 // Those savings are taken back, so the figure is net of the notes not being enough.
 export function tally(rows: LedgerEntry[]): Tally {
-  const reread = new Set(rows.filter(r => r.kind === 'reread').map(r => `${r.mod}\n${r.source}`))
-  const t: Tally = { routed: 0, gross: 0, reread: 0, helperIn: 0, helperOut: 0, rerouted: 0 }
+  // Each re-read takes back the latest earlier route of that source, never the savings of other reads or chats.
+  const open = new Map<string, LedgerEntry[]>()
+  const takenBack = new Set<LedgerEntry>()
   for (const r of rows) {
-    if (r.helper) {
+    const key = `${r.mod}\n${r.source}`
+    if (r.kind === 'route') open.set(key, [...(open.get(key) ?? []), r])
+    const route = r.kind === 'reread' ? open.get(key)?.pop() : undefined
+    if (route) takenBack.add(route)
+  }
+  const t: Tally = { routed: 0, gross: 0, net: 0, reread: 0, helperIn: 0, helperOut: 0, forkIn: 0, forkOut: 0, rerouted: 0 }
+  for (const r of rows) {
+    // A fork's input is mostly cache reads of the whole chat, so it is reported apart and not netted.
+    if (r.helper?.model === 'fork') {
+      t.forkIn += r.helper.in
+      t.forkOut += r.helper.out
+    } else if (r.helper) {
       t.helperIn += r.helper.in
       t.helperOut += r.helper.out
     }
     if (r.kind !== 'route') continue
     t.routed += 1
     const saved = (r.before ?? 0) - (r.after ?? 0)
-    if (reread.has(`${r.mod}\n${r.source}`)) {
+    if (takenBack.has(r)) {
       t.rerouted += 1
       t.reread += saved
     } else {
       t.gross += saved
     }
   }
+  t.net = t.gross - t.helperIn - t.helperOut
   return t
 }
 
-// <data>/switches.json is {"<plugin>": false} to turn one off; the /mods command writes it.
+// <data>/switches.json is {"<plugin>": false} to turn one off; the /switches command writes it.
 // Read on demand and cached for a few seconds, so nothing polls.
 let cached: { at: number; map: Record<string, boolean> } | undefined
 

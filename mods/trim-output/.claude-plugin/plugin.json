@@ -1,6 +1,6 @@
 {
   "name": "trim-output",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Routes large file reads and connector/tool outputs through Haiku (or Sonnet) so only task-relevant findings and exact references reach the main chat; tracks token savings.",
   "author": {
     "name": "mahboobmonnamd"
@@ -34,7 +34,7 @@
       "type": "string",
       "title": "Routed tools",
       "description": "Comma-separated tool names; a trailing * matches a prefix. Bash is routed only for read commands (cat, head, grep, curl and the like).",
-      "default": "Read,WebFetch,Bash,mcp__*"
+      "default": "Read,Bash,mcp__*"
     },
     "maxSummaryTokens": {
       "type": "number",
@@ -45,7 +45,7 @@
     "stripKeys": {
       "type": "string",
       "title": "Extra keys to strip",
-      "description": "Optional regular expression; JSON fields whose key matches are removed by the pre-filter, on top of the built-in avatar/image/metadata rules.",
+      "description": "Optional regular expression; connector JSON fields whose key matches are removed by the pre-filter, on top of the built-in avatar/image/metadata rules.",
       "default": ""
     }
   }

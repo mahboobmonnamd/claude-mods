@@ -2,6 +2,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { dataDir, estimate, fmt, isOn, ledger, short } from './shared.ts'
 import { writeFullTestLog } from './log.ts'
+import { isTestRun } from './runner.ts'
 
 const NAME = 'test-output-trim'
 // Under this a test run is small enough to read whole.
@@ -11,9 +12,6 @@ const KEEP_TAIL = 40
 const BEFORE = 2
 const AFTER = 8
 const MAX_KEPT_LINES = 300
-
-const RUNNER =
-  /\b(npm|pnpm|yarn|bun)\s+(run\s+)?(test|t)\b|\b(jest|vitest|mocha|pytest|py\.test|tox|nose2|phpunit|rspec|ctest)\b|\b(rake|mix|dotnet|swift|deno)\s+test\b|\bmvn\s+(-\S+\s+)?test\b|\bgradlew?\s+(\S+\s+)*test\b|\bgo\s+test\b|\bcargo\s+(nextest\s+run|test)\b|\bpython3?\s+-m\s+(pytest|unittest)\b|\bxcodebuild\b.*\btest\b/
 
 // A line that reports a failure, or the detail of one.
 const FAIL =
@@ -60,6 +58,8 @@ type Block = { type: string; text?: string; [k: string]: unknown }
 
 export const register: Register = (on, options) => {
   const calls = new Map<string, string>()
+  // log path -> ledger source of the cut run, so that reading the log back takes the saving back.
+  const logs = new Map<string, string>()
   const custom = (() => {
     const raw = String((options as Record<string, unknown>)?.extraPattern ?? '').trim()
     try {
@@ -80,9 +80,16 @@ export const register: Register = (on, options) => {
   })
 
   on('tool.call', async ($, e, next) => {
+    const args = e as unknown as { command?: string; file_path?: string }
+    const touched = e.tool === 'Read' ? String(args.file_path ?? '') : e.tool === 'Bash' ? String(args.command ?? '') : ''
+    for (const [log, source] of logs) {
+      if (!touched.includes(log)) continue
+      logs.delete(log)
+      await ledger($, { mod: NAME, kind: 'reread', source })
+    }
     if (e.tool === 'Bash') {
-      const command = String((e as unknown as { command?: string }).command ?? '')
-      if (RUNNER.test(command) || custom?.test(command)) {
+      const command = String(args.command ?? '')
+      if (isTestRun(command, custom)) {
         calls.set(e.tool_use_id, command)
         if (calls.size > 50) calls.delete(calls.keys().next().value as string)
       }
@@ -116,7 +123,9 @@ export const register: Register = (on, options) => {
 
         const s = ((await $.store.get('stats')) ?? { n: 0, before: 0, after: 0 }) as { n: number; before: number; after: number }
         await $.store.set('stats', { n: s.n + 1, before: s.before + before, after: s.after + after })
-        await ledger($, { mod: NAME, kind: 'route', source: short(command, 160), before, after })
+        const source = `${short(command, 100)} · ${log.slice(log.lastIndexOf('/') + 1)}`
+        logs.set(log, source)
+        await ledger($, { mod: NAME, kind: 'route', source, before, after })
         changed = true
         return { ...block, content: [{ type: 'text', text }] }
       }),

@@ -1,6 +1,6 @@
 # effort-tuner
 
-Suggests the effort level a prompt needs (default), or sets it before each turn in auto mode. Approvals ("yes", "go") keep the level; plainly hard or trivial prompts are decided locally; only ambiguous ones cost a Haiku call.
+In suggest mode (default) names the effort level when local rules can tell, with no model call. In auto mode it also asks Haiku about unclear prompts and sets the level on the main chat; subagents keep their own. A "hard work" match only raises the level. Changing effort can force a prompt cache rewrite on some models. Not in the bundle.
 
 Command: `/effort-tuner off|suggest|auto`
 
@@ -11,4 +11,4 @@ Command: `/effort-tuner off|suggest|auto`
 /plugin install effort-tuner@claude-mods
 ```
 
-Part of the token-saving pack; see the repo README.
+See the repo README for the pack and its limits.

@@ -1,5 +1,6 @@
 import type { Register } from 'claude-code'
 
+import { createMemory } from './memory.ts'
 import { estimate, fmt, isOn, ledger, short } from './shared.ts'
 
 const NAME = 'dedupe-reads'
@@ -23,11 +24,12 @@ type Block = { type: string; text?: string; [k: string]: unknown }
 export const register: Register = on => {
   // Whole-file reads only: a ranged read is a different question each time.
   const calls = new Map<string, string>()
-  // path -> fingerprint of the text Claude was last given for it, and its size.
-  const seen = new Map<string, { print: string; tokens: number }>()
+  const memory = createMemory()
+  // /clear empties the chat and restarts the session's clock.
+  let startedAt: number | undefined
 
   on('session.start', async ($, e, next) => {
-    seen.clear()
+    memory.clear()
     await $.command.register({ name: NAME, description: 'Dedupe reads: how many repeated file reads were replaced by a pointer' })
     return next(e)
   })
@@ -39,7 +41,7 @@ export const register: Register = on => {
 
   // After a compaction the earlier read is gone from the chat, so a pointer to it would point at nothing.
   on('session.compact', async ($, e, next) => {
-    seen.clear()
+    memory.forgetLoop(e.agentId)
     return next(e)
   })
 
@@ -52,17 +54,27 @@ export const register: Register = on => {
         if (calls.size > 100) calls.delete(calls.keys().next().value as string)
       }
     }
+    if (e.tool === 'Read') {
+      const args = e as unknown as Record<string, unknown>
+      const isRanged = args.offset !== undefined || args.limit !== undefined || args.pages !== undefined
+      if (isRanged && typeof args.file_path === 'string' && memory.takeBack(e.agentId, args.file_path)) {
+        await ledger($, { mod: NAME, kind: 'reread', source: args.file_path })
+      }
+    }
     // A file Claude just changed is expected to read differently; the text comparison below would catch it, this only
     // spares a stale entry from sitting around.
     if (e.tool === 'Edit' || e.tool === 'Write' || e.tool === 'MultiEdit') {
       const path = (e as unknown as { file_path?: unknown }).file_path
-      if (typeof path === 'string') seen.delete(path)
+      if (typeof path === 'string') memory.forgetFile(path)
     }
     return next(e)
   })
 
   on('session.append', { door: 'tool-result' }, async ($, e, next) => {
     if (!(await isOn($, NAME))) return next(e)
+    const started = (await $.session.usage()).startedAt
+    if (startedAt !== undefined && started !== startedAt) memory.clear()
+    startedAt = started
     let changed = false
     const content = await Promise.all(
       e.message.content.map(async block => {
@@ -76,9 +88,7 @@ export const register: Register = on => {
         const tokens = estimate(original)
         if (tokens < MIN_TOKENS) return block
         const print = fingerprint(original)
-        const before = seen.get(path)
-        seen.set(path, { print, tokens })
-        if (before === undefined || before.print !== print) return block
+        if (!memory.remember(e.agentId, path, { print, tokens })) return block
 
         const text = `[Dedupe Reads · ${short(path, 160)} is unchanged since you read it earlier in this chat (${fmt(tokens)} tokens). Use that earlier copy. To see it again, read a line range.]`
         const after = estimate(text)

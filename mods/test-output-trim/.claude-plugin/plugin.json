@@ -1,9 +1,11 @@
 {
   "name": "test-output-trim",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Keeps the failures and the summary of long test-run output, saves the full log to disk, and costs no model call.",
   "license": "MIT",
-  "author": { "name": "mahboobmonnamd" },
+  "author": {
+    "name": "mahboobmonnamd"
+  },
   "userConfig": {
     "extraPattern": {
       "type": "string",

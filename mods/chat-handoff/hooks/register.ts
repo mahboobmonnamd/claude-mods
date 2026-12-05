@@ -4,18 +4,19 @@ import { appendLine, dataDir, fmt, isOn, ledger } from './shared.ts'
 
 const NAME = 'handoff'
 const PLUGIN = 'chat-handoff'
-const DEFAULT_NUDGE = 250_000
+// Percent of the context window at which the reminder shows.
+const DEFAULT_NUDGE = 70
 
 const BRIEF = `Write a handoff so a fresh chat can continue this work with no other context.
 Use these headings: Goal, State (what is done and what is half-done), Decisions and why, Files touched (paths, one line each), Open problems, Next steps (in order), Commands to run.
 Be exact with paths, names and numbers. Leave out anything that is not needed to continue. Reply with the handoff only.`
 
 export const register: Register = on => {
-  // The size already nudged about, so one long chat gets one reminder per threshold crossing.
+  // Whether this chat was already nudged, so one long chat gets one reminder per threshold crossing.
   let nudged = false
 
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: NAME, description: 'Write a handoff of this chat, save and copy it. /handoff nudge <tokens> sets the reminder size (0 turns it off)' })
+    await $.command.register({ name: NAME, description: 'Write a handoff of this chat, save and copy it. /handoff nudge <percent> sets when to remind (0 turns it off)' })
     return next(e)
   })
 
@@ -23,10 +24,10 @@ export const register: Register = on => {
     const [verb = '', arg = ''] = e.args.trim().split(/\s+/)
     if (verb === 'nudge') {
       const n = Number(arg)
-      if (!Number.isFinite(n) || n < 0) return { text: `Usage: /${NAME} nudge <tokens> (0 turns the reminder off)` }
-      await $.store.set('nudge', n)
+      if (arg === '' || !Number.isFinite(n) || n < 0 || n > 95) return { text: `Usage: /${NAME} nudge <percent of the context window, up to 95> (0 turns the reminder off)` }
+      await $.store.set('nudgePercent', n)
       nudged = false
-      return { text: n === 0 ? 'Handoff reminder is off.' : `You will be reminded at ${fmt(n)} tokens.` }
+      return { text: n === 0 ? 'Handoff reminder is off.' : `You will be reminded when the context window is ${n}% full.` }
     }
 
     // A fork repeats this chat's last request, so it writes from the real conversation and reads it from cache.
@@ -45,14 +46,15 @@ export const register: Register = on => {
   })
 
   on('turn.complete', async ($, e, next) => {
-    if (await isOn($, PLUGIN)) {
-      const limit = ((await $.store.get('nudge')) as number | undefined) ?? DEFAULT_NUDGE
-      const size = (await $.session.usage()).context.tokens ?? 0
-      if (limit > 0 && size >= limit && !nudged) {
+    if (e.agentId === undefined && (await isOn($, PLUGIN))) {
+      const limit = ((await $.store.get('nudgePercent')) as number | undefined) ?? DEFAULT_NUDGE
+      const { tokens = 0, window } = (await $.session.usage()).context
+      const percent = window > 0 ? (tokens / window) * 100 : 0
+      if (limit > 0 && percent >= limit && !nudged) {
         nudged = true
-        $.ui.toast(`This chat is ${fmt(size)} tokens. Type /${NAME} to carry it into a fresh one.`)
+        $.ui.toast(`The context window is ${Math.round(percent)}% full. Type /${NAME} to carry this chat into a fresh one.`)
       }
-      if (size < limit * 0.5) nudged = false
+      if (percent < limit * 0.5) nudged = false
     }
     return next(e)
   })

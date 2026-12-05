@@ -1,4 +1,4 @@
-export type Totals = { routed: number; saved: number; reread: number; helperIn: number; helperOut: number }
+export type Totals = { routed: number; saved: number; net: number; reread: number; helperIn: number; helperOut: number; forkIn: number; forkOut: number }
 
 export type Snapshot = {
   chat: Totals

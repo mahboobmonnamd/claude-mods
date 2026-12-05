@@ -1,10 +1,10 @@
-// Trim Web owns all web search and fetch results; treating them as ordinary
-// connector output would run two summarizers and could remove citations twice.
-const WEB_TOOL = /^(WebSearch|WebFetch)$|^mcp__.*(search|fetch|scrape|crawl|browse)/i
+// Web results carry citations, and browser results carry element references and coordinates that later calls depend on.
+// A summary loses both, so they are never rewritten.
+const UNTOUCHED = /^(WebSearch|WebFetch)$|^mcp__.*(search|fetch|scrape|crawl|browse|chrome|playwright|puppeteer|computer)/i
 
-/** Whether Trim Output, rather than Trim Web, may rewrite a tool's result. */
+/** Whether Trim Output may rewrite a tool's result. */
 export function matchesOutputTool(tool: string, configured: string): boolean {
-  if (WEB_TOOL.test(tool)) return false
+  if (UNTOUCHED.test(tool)) return false
   return configured
     .split(',')
     .map(s => s.trim())

@@ -1,15 +1,15 @@
 # trim-output
 
-Large file reads and connector/tool outputs (over about 6,000 tokens) are routed through Haiku, or Sonnet if you prefer, before they reach the main chat. The summarizer sees your latest prompt and the assistant's stated goal, and returns only the relevant findings, exact references (line numbers, ids, paths) and the source, so the chat keeps a short summary instead of the whole payload.
+Large file reads, read-only shell output and connector results (over about 6,000 tokens) in the main chat are trimmed, then summarised by Haiku or Sonnet. Not in the bundle until measured in live use.
 
 ## What it does
 
-1. **Intercepts** results of `Read`, `WebFetch` and every `mcp__*` connector tool (configurable).
-2. **Pre-filters deterministically** (no model call): JSON loses empty fields, avatar/image URLs, templated API URLs and bookkeeping metadata, and is written compact. If that alone gets under the threshold, no model is called.
-3. **Summarizes** what is still too large with the configured model, and fails open: on any error, timeout or poor saving, the original result is kept.
-4. **Tracks savings** per source and in total: status line (`router: −12.3k tok (5)`), a side pane, and `/trim-output status`.
+1. **Intercepts** results of `Read`, read-only `Bash` commands and `mcp__*` tools (configurable). Web, search and browser results, and everything inside subagents, are left untouched.
+2. **Pre-filters deterministically** (no model call). Connector JSON loses empty values, image links and bookkeeping fields, and the result names what was removed. Files and shell output only lose trailing blanks.
+3. **Summarizes** what is still too large, and fails open: on any error, timeout or poor saving, the original result is kept.
+4. **Tracks savings**: status line, side pane and `/trim-output status`.
 
-Ranged reads (`offset`, `limit`, `pages`) are never summarized, so the model can always re-read the exact lines it needs, for example before an edit.
+Ranged reads (`offset`, `limit`, `pages`) are never summarized, so the exact lines can always be re-read, for example before an edit.
 
 ## Commands
 
@@ -19,7 +19,7 @@ Command changes override the config until `reset`. When off, results pass throug
 
 ## Config
 
-`enabled`, `model`, `thresholdTokens`, `tools` (comma list, trailing `*` is a prefix; add `Bash` or `Grep` to route those too), `maxSummaryTokens`, `stripKeys` (extra regex of JSON keys to strip).
+`enabled`, `model`, `thresholdTokens`, `tools` (comma list, trailing `*` is a prefix), `maxSummaryTokens`, `stripKeys` (extra regex of connector JSON keys to strip).
 
 ## Install
 
