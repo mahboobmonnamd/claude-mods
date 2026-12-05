@@ -9,6 +9,7 @@ const PACK: Record<string, string> = {
   'chat-handoff': 'reminds you to hand off a long chat',
   'cache-timer': 'prompt cache countdown and keep-warm',
   'cost-ledger': 'reports what the pack saved',
+  'agent-pane': 'shows subagents in a pane and a band (not in the bundle)',
   'trim-output': 'Haiku notes in place of big file, shell and connector output (not in the bundle)',
   'dedupe-reads': 'points at an earlier read instead of repeating an unchanged file (not in the bundle)',
   'effort-tuner': 'suggests or sets the effort level per prompt (not in the bundle)',

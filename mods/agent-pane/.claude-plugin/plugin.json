@@ -1,0 +1,8 @@
+{
+  "name": "agent-pane",
+  "version": "0.1.0",
+  "description": "A side pane and a one-line band that show subagents: tree, status, model, effort, time, context and estimated cost. No model call.",
+  "license": "MIT",
+  "author": { "name": "mahboobmonnamd" },
+  "types": "./types/index.d.ts"
+}

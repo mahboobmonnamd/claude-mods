@@ -1,6 +1,6 @@
 {
   "name": "switches",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A /switches panel: turn each plugin of this pack on or off, with no polling.",
   "license": "MIT",
   "author": {
